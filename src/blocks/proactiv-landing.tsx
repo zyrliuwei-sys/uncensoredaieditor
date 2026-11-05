@@ -4,6 +4,7 @@ import { Link } from '@/core/i18n/navigation';
 import { envConfigs } from '@/config';
 import { grokPricingPlans } from '@/lib/grok-pricing-plans';
 import { m } from '@/paraglide/messages.js';
+import { FooterBadgeList } from '@/components/footer-badge-list';
 import {
   ProactivEditorGuide,
   type ProactivEditorGuideItem,
@@ -467,6 +468,7 @@ export function ProactivLanding() {
         <ProactivFaq title={m['proactiv.faq.title']()} faqs={faqs()} />
       </main>
       <ProactivFooter
+        badgeList={<FooterBadgeList />}
         brand={envConfigs.app_name}
         copyright={m['proactiv.footer.copyright']()}
         rights={m['proactiv.footer.rights']()}

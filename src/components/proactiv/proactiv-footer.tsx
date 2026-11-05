@@ -22,6 +22,7 @@ export interface ProactivFooterProps {
   rights: string;
   columns: readonly ProactivFooterColumn[];
   badge?: ReactNode;
+  badgeList?: ReactNode;
   className?: string;
 }
 
@@ -42,6 +43,7 @@ export function ProactivFooter({
   rights,
   columns,
   badge,
+  badgeList,
   className,
 }: ProactivFooterProps) {
   return (
@@ -109,6 +111,12 @@ export function ProactivFooter({
           ))}
         </nav>
       </div>
+
+      {badgeList && (
+        <div className="relative z-10 mx-auto mt-8 max-w-[1600px]">
+          {badgeList}
+        </div>
+      )}
 
       <p
         aria-hidden="true"
