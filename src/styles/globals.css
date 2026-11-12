@@ -155,6 +155,40 @@
     animation: proactiv-marquee 28s linear infinite;
   }
 
+  .footer-badge-marquee {
+    overflow: hidden;
+    padding-block: 0.5rem;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 1.5rem,
+      #000 calc(100% - 1.5rem),
+      transparent
+    );
+  }
+
+  .footer-badge-marquee-track {
+    display: flex;
+    width: max-content;
+    min-width: 200%;
+    animation: proactiv-marquee var(--footer-badge-duration, 40s) linear
+      infinite;
+  }
+
+  .footer-badge-marquee-group {
+    display: flex;
+    flex: 1 0 auto;
+    align-items: center;
+    justify-content: space-around;
+    gap: 1.5rem;
+    padding-right: 1.5rem;
+  }
+
+  .footer-badge-marquee:hover .footer-badge-marquee-track,
+  .footer-badge-marquee:focus-within .footer-badge-marquee-track {
+    animation-play-state: paused;
+  }
+
   /* Product surfaces historically used a rose palette. Keep their local
      component APIs intact while applying the site's monochrome system to all
      authored states, including hover, focus and arbitrary Tailwind values. */
@@ -382,6 +416,20 @@
   .proactiv-meteor,
   .proactiv-marquee {
     animation: none !important;
+  }
+
+  .footer-badge-marquee {
+    overflow-x: auto;
+    mask-image: none;
+  }
+
+  .footer-badge-marquee-track {
+    min-width: 100%;
+    animation: none;
+  }
+
+  .footer-badge-marquee-group[aria-hidden='true'] {
+    display: none;
   }
 }
 

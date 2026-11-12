@@ -1,3 +1,4 @@
+import type { FooterBadge } from '@/features/footer-badges/types';
 import type { ProactivPriceTier } from '@/types/proactiv';
 
 import { Link } from '@/core/i18n/navigation';
@@ -31,6 +32,45 @@ import {
 } from '@/components/proactiv/proactiv-workflow';
 
 const splitRows = (value: string) => value.split('\n').filter(Boolean);
+
+const featuredBadges: readonly FooterBadge[] = [
+  {
+    href: 'https://fazier.com/launches/www.uncensoredaieditor.com',
+    src: 'https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=featured&theme=light',
+    alt: 'Fazier featured badge',
+    width: 190,
+    height: 52,
+  },
+  {
+    href: 'https://dang.ai',
+    src: 'https://assets.dang.ai/badges/dang-verified-dark.png',
+    alt: 'Verified on DANG!',
+    rel: 'dofollow noopener',
+    width: 190,
+    height: 52,
+  },
+  {
+    href: 'https://twelve.tools',
+    src: 'https://twelve.tools/badge3-white.svg',
+    alt: 'Featured on Twelve Tools',
+    width: 190,
+    height: 52,
+  },
+  {
+    href: 'https://www.toolpilot.ai',
+    src: 'https://www.toolpilot.ai/cdn/shop/files/toolpilot-badge-w.png',
+    alt: 'Featured on ToolPilot',
+    width: 190,
+    height: 52,
+  },
+  {
+    href: 'https://launchscroll.com/product/youtube',
+    src: 'https://launchscroll.com/assets/images/badge-dark.png',
+    alt: 'Launch Scroll',
+    width: 190,
+    height: 52,
+  },
+];
 
 // Lead with the more cinematic and abstract clips. Product and lifestyle work
 // stays in the library, but no longer dominates the first viewport of cases.
@@ -468,92 +508,11 @@ export function ProactivLanding() {
         <ProactivFaq title={m['proactiv.faq.title']()} faqs={faqs()} />
       </main>
       <ProactivFooter
-        badgeList={<FooterBadgeList />}
+        badgeList={<FooterBadgeList additionalBadges={featuredBadges} />}
         brand={envConfigs.app_name}
         copyright={m['proactiv.footer.copyright']()}
         rights={m['proactiv.footer.rights']()}
         columns={footerColumns()}
-        badge={
-          <div className="flex flex-col items-start gap-3">
-            <a
-              href="https://fazier.com/launches/www.uncensoredaieditor.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="View uncensored ai on Fazier"
-              className="inline-flex h-[52px] w-[190px] max-w-full items-center justify-center rounded-xl transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#18181b]"
-            >
-              <img
-                src="https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=featured&theme=light"
-                width="190"
-                height="52"
-                alt="Fazier featured badge"
-                className="block h-full w-full object-contain"
-              />
-            </a>
-            <a
-              href="https://dang.ai"
-              target="_blank"
-              rel="dofollow noopener"
-              aria-label="Verified on DANG!"
-              className="inline-flex h-[52px] w-[190px] max-w-full items-center justify-center transition-opacity hover:opacity-80 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#18181b]"
-            >
-              <img
-                src="https://assets.dang.ai/badges/dang-verified-dark.png"
-                width="190"
-                height="52"
-                alt="Verified on DANG!"
-                className="block h-full w-full border-0 object-contain outline-none"
-              />
-            </a>
-            <a
-              href="https://twelve.tools"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Featured on Twelve Tools"
-              className="inline-flex h-[52px] w-[190px] max-w-full items-center justify-center rounded-sm transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#18181b]"
-            >
-              <img
-                src="https://twelve.tools/badge3-white.svg"
-                width="190"
-                height="52"
-                alt="Featured on Twelve Tools"
-                className="block h-full w-full object-contain"
-              />
-            </a>
-            <a
-              href="https://www.toolpilot.ai"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Featured on ToolPilot"
-              className="inline-flex h-[52px] w-[190px] max-w-full items-center justify-center rounded-sm transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#18181b]"
-            >
-              <img
-                src="https://www.toolpilot.ai/cdn/shop/files/toolpilot-badge-w.png"
-                width="190"
-                height="52"
-                alt="Featured on ToolPilot"
-                loading="lazy"
-                className="block h-full w-full object-contain"
-              />
-            </a>
-            <a
-              href="https://launchscroll.com/product/youtube"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Featured on Launch Scroll"
-              className="inline-flex h-[52px] w-[190px] max-w-full items-center justify-center rounded-sm transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#18181b]"
-            >
-              <img
-                src="https://launchscroll.com/assets/images/badge-dark.png"
-                width="190"
-                height="52"
-                alt="Launch Scroll"
-                loading="lazy"
-                className="block h-full w-full object-contain"
-              />
-            </a>
-          </div>
-        }
       />
     </div>
   );
