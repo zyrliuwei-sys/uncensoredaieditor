@@ -72,8 +72,29 @@ export const Route = createRootRoute({
         { name: 'description', content: envConfigs.app_description },
       ],
       links: [
-        { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
-        { rel: 'apple-touch-icon', href: '/favicon.svg' },
+        {
+          rel: 'icon',
+          href: '/favicon.ico?v=2',
+          type: 'image/x-icon',
+          sizes: '16x16 32x32 48x48',
+        },
+        {
+          rel: 'icon',
+          href: '/favicon-32x32.png?v=2',
+          type: 'image/png',
+          sizes: '32x32',
+        },
+        {
+          rel: 'icon',
+          href: '/favicon-48x48.png?v=2',
+          type: 'image/png',
+          sizes: '48x48',
+        },
+        {
+          rel: 'apple-touch-icon',
+          href: '/apple-touch-icon.png?v=2',
+          sizes: '180x180',
+        },
         ...locales.map((loc) => ({
           rel: 'alternate',
           hrefLang: loc,
