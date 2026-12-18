@@ -20,13 +20,15 @@ import { useSession } from '@/core/auth/client';
 import { useRouter } from '@/core/i18n/navigation';
 import { apiGet, apiPost, apiUpload } from '@/lib/api-client';
 import { hasRestrictedPromptContent } from '@/lib/prompt-policy';
-import { usePublicConfig } from '@/hooks/use-public-config';
 import {
-  PaymentProviderModal,
-  type PaymentProvider,
-} from '@/components/payment-provider-modal';
+  grokImagineImageReservationCredits,
+  motionControlReservationCredits,
+} from '@/lib/retail-pricing';
+import { useGenerationAccess } from '@/hooks/use-generation-access';
+import { ImageGenerationPaywall } from '@/components/image-generation-paywall';
 import {
   ProactivHeroComposer,
+  type ProactivGenerationReference,
   type ProactivGenerationValues,
   type ProactivHeroComposerLabels,
 } from '@/components/proactiv/proactiv-hero-composer';
@@ -98,6 +100,7 @@ export interface ProactivVideoStudioProps {
   composerLabels: ProactivHeroComposerLabels;
   copy: ProactivVideoStudioCopy;
   initialPrompt?: string;
+  initialPaywallOpen?: boolean;
   showTemplateFeed?: boolean;
   toolIntro?: ProactivVideoStudioToolIntro;
   videoModelEnabled?: boolean;
@@ -128,13 +131,6 @@ const galleryLayouts = [
 const maximumImageReferenceCount = 10;
 const maximumGrokImageReferenceCount = 3;
 const GROK_IMAGINE_IMAGE_API = '/api/evolink/grok-imagine-image';
-const paymentProviders: PaymentProvider[] = [
-  'stripe',
-  'creem',
-  'paypal',
-  'alipay',
-  'wechat',
-];
 
 interface MotionControlTask {
   id: string;
@@ -423,28 +419,23 @@ export function ProactivVideoStudio({
   composerLabels,
   copy,
   initialPrompt = '',
+  initialPaywallOpen = false,
   showTemplateFeed = true,
   toolIntro,
   videoModelEnabled = false,
 }: ProactivVideoStudioProps) {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const { data: session, isPending: isSessionPending } = useSession();
-  const { data: publicConfigs } = usePublicConfig();
+  const { data: session } = useSession();
+  const { checkAccess, isCheckingAccess } = useGenerationAccess();
   const [prompt, setPrompt] = useState(initialPrompt);
   const [selectedCase, setSelectedCase] =
     useState<ProactivVideoShowcaseCase | null>(null);
   const [isQueued, setIsQueued] = useState(false);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
-  const [isCreditPaywallOpen, setIsCreditPaywallOpen] = useState(false);
-  const [paywallPrompt, setPaywallPrompt] = useState('');
-  const [selectedMonthlyPlanProductId, setSelectedMonthlyPlanProductId] =
-    useState(() => copy.monthlyPlanOptions[0]?.productId ?? 'starter_monthly');
-  const [loadingPaymentProvider, setLoadingPaymentProvider] =
-    useState<PaymentProvider | null>(null);
-  const [freeImageTrialAvailable, setFreeImageTrialAvailable] = useState<
-    boolean | null
-  >(null);
+  const [isCreditPaywallOpen, setIsCreditPaywallOpen] =
+    useState(initialPaywallOpen);
+  const [paywallPrompt, setPaywallPrompt] = useState(initialPrompt);
   const [composerTextModeVersion, setComposerTextModeVersion] = useState(0);
   // The composer is position:fixed, so the feed's bottom padding must track its
   // live height (task cards, retry rows and reference thumbs all change it) or
@@ -503,29 +494,6 @@ export function ProactivVideoStudio({
     setPrompt(initialPrompt);
     setIsQueued(false);
   }, [initialPrompt]);
-
-  useEffect(() => {
-    if (!session?.user) {
-      setFreeImageTrialAvailable(null);
-      return;
-    }
-    setFreeImageTrialAvailable(session.user.freeImageTrialAvailable ?? null);
-  }, [session?.user, session?.user?.freeImageTrialAvailable]);
-
-  const enabledPaymentProviders = useMemo(
-    () =>
-      paymentProviders.filter(
-        (provider) => publicConfigs?.[`${provider}_enabled`] === 'true'
-      ),
-    [publicConfigs]
-  );
-
-  const creditsQuery = useQuery({
-    queryKey: ['user-credits', 'balance'],
-    queryFn: () => apiGet<{ balance: number }>('/api/credits'),
-    enabled: Boolean(session?.user),
-    staleTime: 15_000,
-  });
 
   const taskQuery = useQuery({
     queryKey: ['evolink-motion-control', motionTask?.id],
@@ -733,40 +701,7 @@ export function ProactivVideoStudio({
 
   const openCreditPaywall = (nextPrompt: string) => {
     setPaywallPrompt(nextPrompt.trim());
-    setSelectedMonthlyPlanProductId(
-      copy.monthlyPlanOptions[0]?.productId ?? 'starter_monthly'
-    );
     setIsCreditPaywallOpen(true);
-  };
-
-  const creditCheckoutMutation = useMutation({
-    mutationFn: (provider: PaymentProvider) =>
-      apiPost<{ checkout_url?: string }>('/api/payment/checkout', {
-        product_id: selectedMonthlyPlanProductId,
-        payment_provider: provider,
-        // Return to the editor with the draft preserved. The user explicitly
-        // sends again after payment, once their newly granted credits arrive.
-        redirect: paywallPrompt
-          ? `/text-to-image?prompt=${encodeURIComponent(paywallPrompt)}`
-          : '/text-to-image',
-      }),
-    onSuccess: (data) => {
-      if (!data.checkout_url) {
-        toast.error(copy.checkoutFailedMessage);
-        setLoadingPaymentProvider(null);
-        return;
-      }
-      window.location.href = data.checkout_url;
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || copy.checkoutFailedMessage);
-      setLoadingPaymentProvider(null);
-    },
-  });
-
-  const startCreditCheckout = (provider: PaymentProvider) => {
-    setLoadingPaymentProvider(provider);
-    creditCheckoutMutation.mutate(provider);
   };
 
   const generationMutation = useMutation({
@@ -867,10 +802,6 @@ export function ProactivVideoStudio({
     onSuccess: (result, values) => {
       setDismissedTaskId(null);
       if (result.kind === 'image') {
-        // The server claims the trial atomically. Mirroring that successful
-        // claim locally lets the next click open checkout without a failed
-        // generation request or a distracting insufficient-credit toast.
-        if (freeImageTrialAvailable) setFreeImageTrialAvailable(false);
         setImageTask(result.task);
         setImageTaskPrompts((current) => ({
           ...current,
@@ -910,7 +841,9 @@ export function ProactivVideoStudio({
         toast.error(copy.referenceImageRejectedMessage);
         return;
       }
-      const insufficientCredits = error.message === 'Insufficient credits';
+      const insufficientCredits =
+        error.message === 'Insufficient credits' ||
+        error.message.startsWith('Payment required before');
       setIsQueued(false);
       setPendingPrompt(null);
       setRetryValues(values);
@@ -925,27 +858,41 @@ export function ProactivVideoStudio({
     },
   });
 
-  function startGeneration(values: ProactivGenerationValues) {
+  async function startGeneration(values: ProactivGenerationValues) {
     if (hasRestrictedPromptContent(values.prompt)) {
       setRetryValues(null);
       setPendingPrompt(null);
       setShowRetry(false);
       toast.error(copy.promptRejectedMessage);
-      return;
+      return false;
     }
 
-    if (!isSessionPending && !session?.user) {
-      signInForGeneration(values);
-      return;
-    }
-
-    // Accounts without the free-image entitlement never submit an unpaid
-    // generation request. With no balance, open checkout immediately instead.
-    // Treat an unavailable session entitlement as no entitlement, too.
-    if (freeImageTrialAvailable !== true && creditsQuery.data?.balance === 0) {
-      setRetryValues(values);
-      openCreditPaywall(values.prompt);
-      return;
+    try {
+      const requiredCredits =
+        values.mode === 'video'
+          ? motionControlReservationCredits({
+              quality: '720p',
+              characterOrientation: 'image',
+            })
+          : grokImagineImageReservationCredits({
+              imageCount: values.batchSize,
+              inputImageCount: values.references.filter(
+                (reference) => reference.type === 'image'
+              ).length,
+              quality: 'medium',
+              resolution: values.resolution,
+            });
+      if (!(await checkAccess(requiredCredits))) {
+        setRetryValues(values);
+        setShowRetry(false);
+        openCreditPaywall(values.prompt);
+        return false;
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : copy.checkoutFailedMessage
+      );
+      return false;
     }
 
     setRetryValues(values);
@@ -959,6 +906,7 @@ export function ProactivVideoStudio({
     // clears immediately, while pendingPrompt/retryValues keep the text.
     setPrompt('');
     generationMutation.mutate(values);
+    return true;
   }
 
   function retryGeneration() {
@@ -1460,6 +1408,7 @@ export function ProactivVideoStudio({
                   compactGenerateAction
                   forceTextModeVersion={composerTextModeVersion}
                   isGenerating={
+                    isCheckingAccess ||
                     generationMutation.isPending ||
                     Boolean(motionTask && !isTerminalTask(motionTask.status)) ||
                     Boolean(imageTask && !isTerminalTask(imageTask.status))
@@ -1483,30 +1432,11 @@ export function ProactivVideoStudio({
           </div>
         </div>
 
-        <PaymentProviderModal
+        <ImageGenerationPaywall
           open={isCreditPaywallOpen}
-          onOpenChange={(open) => {
-            setIsCreditPaywallOpen(open);
-            if (!open) setLoadingPaymentProvider(null);
-          }}
-          providers={
-            enabledPaymentProviders.length
-              ? enabledPaymentProviders
-              : ['stripe']
-          }
-          loadingProvider={loadingPaymentProvider}
-          onSelect={startCreditCheckout}
-          title={copy.creditPaywallTitle}
-          description={copy.creditPaywallDescription}
-          priceOptions={copy.monthlyPlanOptions.map((option) => ({
-            id: option.productId,
-            price: option.price,
-            planName: option.planName,
-            creditsLabel: option.creditsLabel,
-            billingLabel: option.billingLabel,
-          }))}
-          selectedPriceOptionId={selectedMonthlyPlanProductId}
-          onSelectPriceOption={setSelectedMonthlyPlanProductId}
+          onOpenChange={setIsCreditPaywallOpen}
+          prompt={paywallPrompt}
+          copy={copy}
         />
       </section>
     </div>

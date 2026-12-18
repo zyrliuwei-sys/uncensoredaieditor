@@ -68,7 +68,9 @@ export interface ProactivHeroComposerProps {
   labels: ProactivHeroComposerLabels;
   maxImageReferences?: number;
   onPromptChange?: (prompt: string) => void;
-  onGenerate?: (values: ProactivGenerationValues) => void;
+  onGenerate?: (
+    values: ProactivGenerationValues
+  ) => boolean | void | Promise<boolean | void>;
   promptValue?: string;
   referenceImageToAdd?: { file: File; id: string } | null;
   requireReferences?: boolean;
@@ -163,6 +165,7 @@ export function ProactivHeroComposer({
   const [references, setReferences] = useState<ReferenceAttachment[]>([]);
   const [referenceSlot, setReferenceSlot] = useState<ReferenceSlot>(null);
   const [hasRequestedGeneration, setHasRequestedGeneration] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [motionVideoDuration, setMotionVideoDuration] = useState<number | null>(
     null
   );
@@ -449,40 +452,47 @@ export function ProactivHeroComposer({
     addUploadedReferences([referenceImageToAdd.file]);
   }, [referenceImageToAdd]);
 
-  const requestGeneration = () => {
-    if (!canGenerate || isGenerating) return;
+  const requestGeneration = async () => {
+    if (!canGenerate || isGenerating || isSubmitting) return;
 
-    setHasRequestedGeneration(true);
-    onGenerate?.({
-      mode,
-      prompt,
-      references: references.map(
-        ({ file, id, name, slot, type }): ProactivGenerationReference => ({
-          file,
-          id,
-          name,
-          slot,
-          type,
-        })
-      ),
-      style,
-      aspectRatio,
-      batchSize,
-      resolution,
-    });
-
-    // Reference images belong to the request that was just sent. Remove their
-    // thumbnails immediately afterwards so the next prompt starts cleanly,
-    // and return to text mode because edit mode requires an attachment.
-    if (mode === 'edit') {
-      setReferences((current) => {
-        current.forEach((reference) =>
-          URL.revokeObjectURL(reference.previewUrl)
-        );
-        return [];
+    setIsSubmitting(true);
+    try {
+      const accepted = await onGenerate?.({
+        mode,
+        prompt,
+        references: references.map(
+          ({ file, id, name, slot, type }): ProactivGenerationReference => ({
+            file,
+            id,
+            name,
+            slot,
+            type,
+          })
+        ),
+        style,
+        aspectRatio,
+        batchSize,
+        resolution,
       });
-      setReferenceSlot(null);
-      if (allowTextToImageMode) setMode('text');
+      // A paywall or sign-in is not a submitted task. Keep the entire draft.
+      if (accepted === false) return;
+      setHasRequestedGeneration(true);
+
+      // Reference images belong to the request that was just sent. Remove their
+      // thumbnails immediately afterwards so the next prompt starts cleanly,
+      // and return to text mode because edit mode requires an attachment.
+      if (mode === 'edit') {
+        setReferences((current) => {
+          current.forEach((reference) =>
+            URL.revokeObjectURL(reference.previewUrl)
+          );
+          return [];
+        });
+        setReferenceSlot(null);
+        if (allowTextToImageMode) setMode('text');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -506,20 +516,12 @@ export function ProactivHeroComposer({
                 : 'min-h-[104px] rounded-[22px] p-3'
             }`}
           >
-            <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row">
-              <div
-                className={`flex min-w-0 flex-1 flex-col ${
-                  compactAction ? 'min-h-24' : 'min-h-20'
-                }`}
-              >
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 gap-y-3 sm:flex sm:items-center sm:gap-3">
+              <div className="contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-col">
                 <label className="sr-only" htmlFor="hero-marketing-prompt">
                   {labels.placeholder}
                 </label>
-                <div
-                  className={`relative flex w-full flex-1 flex-col px-1 ${
-                    compactAction ? 'min-h-12' : 'min-h-12'
-                  }`}
-                >
+                <div className="relative col-span-2 flex min-h-20 w-full flex-1 flex-col px-1">
                   {showReferenceControls ? (
                     <>
                       <input
@@ -537,7 +539,7 @@ export function ProactivHeroComposer({
                         type="button"
                         disabled={hasReachedImageReferenceLimit}
                         onClick={() => openFilePicker()}
-                        className={`absolute left-2 z-10 inline-flex shrink-0 items-center justify-center rounded-xl border shadow-[0_5px_14px_rgba(66,20,37,0.1)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c92f68] disabled:cursor-not-allowed disabled:opacity-45 ${
+                        className={`absolute left-1 z-10 inline-flex shrink-0 items-center justify-center rounded-xl border shadow-[0_5px_14px_rgba(66,20,37,0.1)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c92f68] disabled:cursor-not-allowed disabled:opacity-45 ${
                           // Match the thumbnail row's py-1 so both edges (and
                           // badges) sit flush once references are attached.
                           references.length ? 'top-1' : 'top-0'
@@ -545,7 +547,7 @@ export function ProactivHeroComposer({
                           references.length
                             ? 'border-[#efb0c4] bg-[#fde3ec] text-[#c92f68] hover:bg-[#f9ccd9]'
                             : 'border-[#efbed0] bg-white text-[#c92f68] hover:bg-[#fff5f8] hover:text-[#a62150]'
-                        } ${compactAction ? 'size-10' : 'size-12'}`}
+                        } ${compactAction ? 'size-10' : 'size-10 sm:size-12'}`}
                         aria-label={labels.addReference}
                         title={
                           references.length
@@ -584,6 +586,7 @@ export function ProactivHeroComposer({
                   ) : null}
                   <textarea
                     id="hero-marketing-prompt"
+                    maxLength={4000}
                     rows={references.length ? 1 : 2}
                     value={prompt}
                     onChange={(event) => {
@@ -591,15 +594,15 @@ export function ProactivHeroComposer({
                       setHasRequestedGeneration(false);
                     }}
                     placeholder={labels.placeholder}
-                    className={`block w-full flex-1 resize-none bg-transparent py-1 pr-1 pl-[4.5rem] text-[#15202b] outline-none placeholder:text-[#7b8995] ${
+                    className={`block w-full flex-1 resize-none bg-transparent py-1 pr-1 pl-14 text-[#15202b] outline-none placeholder:text-[#7b8995] sm:pl-[4.5rem] ${
                       compactAction
-                        ? 'min-h-10 text-sm leading-5 sm:text-base'
-                        : 'min-h-28 text-sm leading-5'
+                        ? 'min-h-20 text-base leading-6'
+                        : 'min-h-20 text-base leading-6 sm:min-h-28 sm:text-sm sm:leading-5'
                     } ${references.length ? 'mt-2' : ''}`}
                   />
                 </div>
 
-                <div className="mt-2.5 flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <div className="flex min-w-0 items-center gap-1.5 sm:mt-2.5">
                   {hasMultipleModels ? (
                     <ModelPicker
                       label={labels.model}
@@ -656,13 +659,14 @@ export function ProactivHeroComposer({
               <div
                 className={`flex shrink-0 items-stretch gap-1.5 self-end ${
                   useCompactGenerateAction
-                    ? 'mr-1 ml-auto size-14 self-center sm:mr-2'
-                    : 'h-14 sm:w-[232px]'
+                    ? 'size-11 sm:mr-2 sm:ml-auto sm:size-14 sm:self-center'
+                    : 'h-11 sm:h-14 sm:w-[232px]'
                 }`}
               >
                 <button
                   type="button"
-                  disabled={!canGenerate || isGenerating}
+                  disabled={!canGenerate || isGenerating || isSubmitting}
+                  aria-busy={isGenerating || isSubmitting}
                   onClick={requestGeneration}
                   aria-label={
                     hasRequestedGeneration ? labels.generated : labels.generate
@@ -670,10 +674,10 @@ export function ProactivHeroComposer({
                   title={
                     hasRequestedGeneration ? labels.generated : labels.generate
                   }
-                  className={`group relative overflow-hidden px-4 text-xs font-bold tracking-wide text-white uppercase transition-[filter,transform] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c92f68] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
+                  className={`group relative overflow-hidden text-xs font-bold tracking-wide text-white uppercase transition-[filter,transform] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c92f68] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
                     useCompactGenerateAction
-                      ? 'size-full flex-none rounded-[18px] border border-white/65 bg-[#c92f68] p-0 shadow-[inset_0_-4px_0_#9f1f50,0_8px_18px_rgba(201,47,104,0.32)]'
-                      : 'min-w-[112px] flex-1 rounded-xl bg-[#c92f68] shadow-[inset_0_-3px_0_#9f1f50,0_8px_18px_rgba(201,47,104,0.2)]'
+                      ? 'size-full flex-none rounded-[14px] border border-white/65 bg-[#c92f68] p-0 shadow-[inset_0_-4px_0_#9f1f50,0_8px_18px_rgba(201,47,104,0.32)] sm:rounded-[18px]'
+                      : 'min-w-[112px] flex-1 rounded-xl bg-[#c92f68] px-4 shadow-[inset_0_-3px_0_#9f1f50,0_8px_18px_rgba(201,47,104,0.2)]'
                   }`}
                 >
                   <span className="absolute -right-5 -bottom-8 size-24 rounded-full bg-white/20 blur-2xl transition-transform duration-300 group-hover:scale-125" />
@@ -687,7 +691,7 @@ export function ProactivHeroComposer({
                     {useCompactGenerateAction ? (
                       <>
                         <ArrowUp
-                          className="size-6 stroke-[2.5]"
+                          className="size-5 shrink-0 stroke-[2.5] sm:size-6"
                           aria-hidden="true"
                         />
                         <span className="sr-only">
@@ -735,7 +739,7 @@ function ModelPicker({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={label}
-        className="group/model inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-[#d7dde2] bg-white px-2 text-xs font-semibold text-[#354454] shadow-[0_2px_8px_rgba(21,32,43,0.06)] transition-[background-color,border-color,box-shadow,color] hover:border-[#b9c5cf] hover:bg-[#f3f5f6] hover:text-[#15202b] hover:shadow-[0_5px_13px_rgba(21,32,43,0.1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#627181]"
+        className="group/model inline-flex h-10 min-w-0 items-center gap-1.5 rounded-xl border border-[#d7dde2] bg-white px-2 text-xs font-semibold text-[#354454] shadow-[0_2px_8px_rgba(21,32,43,0.06)] transition-[background-color,border-color,box-shadow,color] hover:border-[#b9c5cf] hover:bg-[#f3f5f6] hover:text-[#15202b] hover:shadow-[0_5px_13px_rgba(21,32,43,0.1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#627181] sm:h-8"
       >
         <span className="max-w-[12.5rem] truncate leading-none">
           {selected?.label}
@@ -783,7 +787,7 @@ function ModelBadge({ label, value }: { label: string; value: string }) {
   return (
     <span
       aria-label={label}
-      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-[#d7dde2] bg-white px-2 text-xs font-semibold text-[#354454] shadow-[0_2px_8px_rgba(21,32,43,0.06)]"
+      className="inline-flex h-10 min-w-0 items-center gap-1.5 rounded-xl border border-[#d7dde2] bg-white px-2 text-xs font-semibold text-[#354454] shadow-[0_2px_8px_rgba(21,32,43,0.06)] sm:h-8"
     >
       <span className="max-w-[12.5rem] truncate leading-none">{value}</span>
     </span>
@@ -813,7 +817,7 @@ function ImageSettingsPicker({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`${aspectRatioLabel}: ${aspectRatio}. ${resolutionLabel}: ${resolution}`}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#d7dde2] bg-white px-2 text-xs font-medium text-[#4b5b68] shadow-sm transition-colors hover:bg-[#f3f5f6] hover:text-[#15202b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#627181]"
+        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-[#d7dde2] bg-white px-2 text-xs font-medium text-[#4b5b68] shadow-sm transition-colors hover:bg-[#f3f5f6] hover:text-[#15202b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#627181] sm:h-8"
       >
         <span
           className={`block rounded-[3px] border border-current ${selectedOption.triggerPreviewClassName}`}

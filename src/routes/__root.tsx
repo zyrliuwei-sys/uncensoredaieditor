@@ -34,7 +34,13 @@ const getAnalyticsConfigs = createServerFn().handler(async () => {
     await import('@/modules/footer-badges/service');
   const [configs, storedFooterBadges] = await Promise.all([
     getAllConfigs(),
-    getStoredFooterBadges(),
+    // A decorative footer dependency must not take down every route when its
+    // storage query fails. Keep the rest of the app available and retry on
+    // the next navigation/request.
+    getStoredFooterBadges().catch(() => {
+      console.warn('[layout] Footer badges are temporarily unavailable');
+      return undefined;
+    }),
   ]);
   return {
     footerBadges: storedFooterBadges ?? null,
@@ -180,7 +186,7 @@ function NotFound() {
   );
 }
 
-function RootError({ error, reset }: ErrorComponentProps) {
+function RootError({ error }: ErrorComponentProps) {
   return (
     <div className="bg-background text-foreground flex min-h-screen flex-col items-center justify-center gap-4">
       <h1 className="text-4xl font-bold">Oops</h1>
@@ -194,7 +200,7 @@ function RootError({ error, reset }: ErrorComponentProps) {
       )}
       <button
         type="button"
-        onClick={reset}
+        onClick={() => window.location.reload()}
         className="text-sm underline underline-offset-4"
       >
         Try again

@@ -1,6 +1,6 @@
 import { envConfigs } from '@/config';
-import { grokPricingPlans } from '@/lib/grok-pricing-plans';
 import { m } from '@/paraglide/messages.js';
+import { imageGenerationPaywallCopy } from '@/blocks/image-generation-paywall-copy';
 import type { ProactivImagePromptGuideSummaryProps } from '@/components/proactiv/proactiv-image-prompt-guide-summary';
 import type { ProactivVideoShowcaseCase } from '@/components/proactiv/proactiv-video-showcase';
 import { ProactivVideoStudio } from '@/components/proactiv/proactiv-video-studio';
@@ -176,9 +176,11 @@ function promptGuideSummary(): ProactivImagePromptGuideSummaryProps {
 /** Localized content wiring for the immersive text-to-video workspace. */
 export function TextToVideo({
   initialPrompt,
+  initialPaywallOpen = false,
   showTemplateFeed = true,
 }: {
   initialPrompt?: string;
+  initialPaywallOpen?: boolean;
   showTemplateFeed?: boolean;
 }) {
   const cases = studioCases();
@@ -219,6 +221,7 @@ export function TextToVideo({
       <ProactivVideoStudio
         cases={cases}
         initialPrompt={initialPrompt}
+        initialPaywallOpen={initialPaywallOpen}
         showTemplateFeed={showTemplateFeed}
         toolIntro={{
           description: m['proactiv.image_studio.intro.description'](),
@@ -275,49 +278,7 @@ export function TextToVideo({
           useAsReferenceLabel: m['proactiv.video.studio.use_as_reference'](),
           insufficientCreditsMessage:
             m['proactiv.video.studio.insufficient_credits'](),
-          creditPaywallTitle: m['proactiv.video.studio.credit_paywall.title'](),
-          creditPaywallDescription:
-            m['proactiv.video.studio.credit_paywall.description'](),
-          monthlyPlanOptions: [
-            {
-              productId: grokPricingPlans.essentials.monthly.productId,
-              price: grokPricingPlans.essentials.monthly.priceInCents / 100,
-              planName: m['landing.pricing.essentials'](),
-              creditsLabel: m['landing.pricing.feature_credits']({
-                credits:
-                  grokPricingPlans.essentials.monthly.credits.toLocaleString(
-                    'en-US'
-                  ),
-              }),
-              billingLabel: m['proactiv.pricing.monthly'](),
-            },
-            {
-              productId: grokPricingPlans.studio.monthly.productId,
-              price: grokPricingPlans.studio.monthly.priceInCents / 100,
-              planName: m['landing.pricing.studio'](),
-              creditsLabel: m['landing.pricing.feature_credits']({
-                credits:
-                  grokPricingPlans.studio.monthly.credits.toLocaleString(
-                    'en-US'
-                  ),
-              }),
-              billingLabel: m['proactiv.pricing.monthly'](),
-            },
-            {
-              productId: grokPricingPlans.production.monthly.productId,
-              price: grokPricingPlans.production.monthly.priceInCents / 100,
-              planName: m['landing.pricing.production'](),
-              creditsLabel: m['landing.pricing.feature_credits']({
-                credits:
-                  grokPricingPlans.production.monthly.credits.toLocaleString(
-                    'en-US'
-                  ),
-              }),
-              billingLabel: m['proactiv.pricing.monthly'](),
-            },
-          ],
-          checkoutFailedMessage:
-            m['proactiv.video.studio.credit_paywall.checkout_failed'](),
+          ...imageGenerationPaywallCopy(),
           downloadVideoLabel: m['proactiv.video.studio.download_video'](),
           downloadImageLabel: m['proactiv.video.studio.download_image'](),
           openGeneratedVideoLabel:

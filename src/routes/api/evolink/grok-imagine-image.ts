@@ -7,6 +7,7 @@ import {
   updateTask,
 } from '@/modules/ai-tasks/service';
 import { getAllConfigs } from '@/modules/config/service';
+import { hasPaidCredits } from '@/modules/credits/service';
 import {
   EVOLINK_GROK_IMAGINE_IMAGE_MODEL,
   getGrokImagineImageResultUrl,
@@ -41,7 +42,9 @@ function stringArray(value: unknown): string[] {
     .filter(Boolean);
 }
 
-function optionalString<T extends string>(value: unknown): T | undefined {
+function optionalString<T extends string | undefined>(
+  value: unknown
+): T | undefined {
   return typeof value === 'string' && value.trim()
     ? (value.trim() as T)
     : undefined;
@@ -144,6 +147,9 @@ async function POST({ request }: { request: Request }) {
     const auth = getAuth();
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) return respErr('Unauthorized');
+    if (!(await hasPaidCredits(session.user.id))) {
+      return respErr('Payment required before image generation');
+    }
 
     const limited = enforceMinIntervalRateLimit(request, {
       intervalMs: 1_000,
@@ -180,10 +186,6 @@ async function POST({ request }: { request: Request }) {
         quality,
         resolution,
       }),
-      // The UI submits one image at a time. Keep this server-enforced too, so
-      // a direct API caller cannot turn the one-image welcome offer into a
-      // free batch.
-      requestFreeImageTrial: imageCount === 1,
     });
     billingTaskId = billingTask.id;
     const task = await submitGrokImagineImageTask({

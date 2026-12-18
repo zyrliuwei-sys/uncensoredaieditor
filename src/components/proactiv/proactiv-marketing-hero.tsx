@@ -1,4 +1,13 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
+
 import { useRouter } from '@/core/i18n/navigation';
+import { grokImagineImageReservationCredits } from '@/lib/retail-pricing';
+import { useGenerationAccess } from '@/hooks/use-generation-access';
+import {
+  ImageGenerationPaywall,
+  type ImageGenerationPaywallCopy,
+} from '@/components/image-generation-paywall';
 import {
   ProactivHeroComposer,
   type ProactivHeroComposerLabels,
@@ -13,10 +22,12 @@ export interface ProactivMarketingHeroProps {
   openEditorLabel?: string;
   title?: string;
   composerLabels?: ProactivHeroComposerLabels;
+  paywallCopy: ImageGenerationPaywallCopy;
 }
 
 /** Marketing hero retained for the homepage; the text-to-video workspace lives on its own route. */
 export function ProactivMarketingHero({
+  paywallCopy,
   eyebrow = 'Motion direction, without the production overhead',
   ctaLabel,
   description = 'Automate Campaigns, Engage Audiences, and Boost Lead Generation with Our All-in-One Marketing Solution',
@@ -47,6 +58,9 @@ export function ProactivMarketingHero({
   },
 }: ProactivMarketingHeroProps) {
   const router = useRouter();
+  const { checkAccess, isCheckingAccess } = useGenerationAccess();
+  const [isPaywallOpen, setIsPaywallOpen] = useState(false);
+  const [paywallPrompt, setPaywallPrompt] = useState('');
 
   return (
     <section className="relative bg-[#fff8fa] text-[#15202b]">
@@ -65,14 +79,46 @@ export function ProactivMarketingHero({
             compactAction
             labels={{ ...composerLabels, generate: openEditorLabel }}
             requireReferences={false}
-            onGenerate={({ prompt }) => {
-              router.push(
-                `/text-to-image?prompt=${encodeURIComponent(prompt)}`
-              );
+            isGenerating={isCheckingAccess}
+            onGenerate={async (values) => {
+              try {
+                const allowed = await checkAccess(
+                  grokImagineImageReservationCredits({
+                    imageCount: values.batchSize,
+                    inputImageCount: values.references.filter(
+                      (reference) => reference.type === 'image'
+                    ).length,
+                    quality: 'medium',
+                    resolution: values.resolution,
+                  })
+                );
+                if (!allowed) {
+                  setPaywallPrompt(values.prompt);
+                  setIsPaywallOpen(true);
+                  return false;
+                }
+                router.push(
+                  `/text-to-image?${new URLSearchParams({ prompt: values.prompt })}`
+                );
+                return true;
+              } catch (error) {
+                toast.error(
+                  error instanceof Error
+                    ? error.message
+                    : paywallCopy.checkoutFailedMessage
+                );
+                return false;
+              }
             }}
           />
         </div>
       </div>
+      <ImageGenerationPaywall
+        open={isPaywallOpen}
+        onOpenChange={setIsPaywallOpen}
+        prompt={paywallPrompt}
+        copy={paywallCopy}
+      />
     </section>
   );
 }

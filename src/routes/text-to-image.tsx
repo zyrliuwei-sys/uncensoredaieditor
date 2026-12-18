@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { z } from 'zod';
 
 import { useRouter } from '@/core/i18n/navigation';
+import { imageGenerationSearchSchema } from '@/lib/image-generation-search';
 import {
   SITE_URL,
   siteSeo,
@@ -10,9 +10,6 @@ import {
 } from '@/lib/motion-control-seo';
 import { TextToVideo } from '@/blocks/text-to-video';
 
-const textToImageSearchSchema = z.object({
-  prompt: z.string().max(4000).optional(),
-});
 const canonicalUrl = `${SITE_URL}${siteSeo.textToImage.path}`;
 
 const breadcrumbStructuredData = {
@@ -35,7 +32,7 @@ const breadcrumbStructuredData = {
 };
 
 function TextToImageRoute() {
-  const { prompt } = Route.useSearch();
+  const { prompt, paywall } = Route.useSearch();
   const router = useRouter();
 
   useEffect(() => {
@@ -56,11 +53,17 @@ function TextToImageRoute() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [router]);
 
-  return <TextToVideo initialPrompt={prompt} showTemplateFeed={false} />;
+  return (
+    <TextToVideo
+      initialPrompt={prompt}
+      initialPaywallOpen={paywall === '1'}
+      showTemplateFeed={false}
+    />
+  );
 }
 
 export const Route = createFileRoute('/text-to-image')({
-  validateSearch: textToImageSearchSchema,
+  validateSearch: imageGenerationSearchSchema,
   head: () => ({
     meta: [
       { title: siteSeo.textToImage.title },

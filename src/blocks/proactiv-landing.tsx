@@ -5,6 +5,7 @@ import { Link } from '@/core/i18n/navigation';
 import { envConfigs } from '@/config';
 import { grokPricingPlans } from '@/lib/grok-pricing-plans';
 import { m } from '@/paraglide/messages.js';
+import { imageGenerationPaywallCopy } from '@/blocks/image-generation-paywall-copy';
 import { FooterBadgeList } from '@/components/footer-badge-list';
 import {
   ProactivEditorGuide,
@@ -404,6 +405,7 @@ export function ProactivLanding() {
       />
       <main className="pt-24">
         <ProactivMarketingHero
+          paywallCopy={imageGenerationPaywallCopy()}
           eyebrow={m['proactiv.hero.eyebrow']()}
           ctaLabel={m['proactiv.hero.cta']()}
           title={m['proactiv.hero.title']()}
