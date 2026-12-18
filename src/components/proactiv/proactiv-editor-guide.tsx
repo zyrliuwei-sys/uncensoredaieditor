@@ -59,19 +59,21 @@ export function ProactivEditorGuide({
           </a>
         </header>
 
-        <GuideList title={howItWorksTitle} items={steps} />
-        <a
-          href="/text-to-image"
-          className="mt-5 inline-flex text-sm font-semibold text-[#18181b] underline decoration-[#18181b]/35 underline-offset-4 transition-colors hover:text-[#52525b] hover:decoration-[#18181b] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#18181b]"
-        >
-          {howItWorksLinkLabel}
-        </a>
+        <div className="hidden md:contents">
+          <GuideList title={howItWorksTitle} items={steps} />
+          <a
+            href="/text-to-image"
+            className="mt-5 inline-flex text-sm font-semibold text-[#18181b] underline decoration-[#18181b]/35 underline-offset-4 transition-colors hover:text-[#52525b] hover:decoration-[#18181b] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#18181b]"
+          >
+            {howItWorksLinkLabel}
+          </a>
 
-        <FeatureGallery
-          title={featuresTitle}
-          supplementaryTitle={useCasesTitle}
-          items={galleryItems}
-        />
+          <FeatureGallery
+            title={featuresTitle}
+            supplementaryTitle={useCasesTitle}
+            items={galleryItems}
+          />
+        </div>
 
         <section
           className="mx-auto mt-14 max-w-3xl text-center"
